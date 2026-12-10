@@ -28,7 +28,7 @@ $(document).ready(function () {
             $("#SD").prop('disabled', true).empty();
             $("#AR").prop('disabled', 'disabled');
             $("#SD").prop('disabled', 'disabled');
-            $("#GeneraExcel").removeAttr("disabled");
+            $("#GeneraExcel").prop('disabled', false);
             $('#GeneraExcel').css('background-color', 'darkblue');
         } else if (tipoReporte === 'Por_Area') {
             $("#AR").removeAttr("disabled").val("")
