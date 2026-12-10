@@ -771,8 +771,14 @@ function AltaExpediente(id_serie, serie, siglas,anio) {
 
 
 }
-function formularioSelect(data, anio, idexp, expediente) {
+function formularioSelect(data, anio, idexp, expediente, esSoloLectura = false) {
     console.log(data);
+
+    const firmadoDar = Boolean(
+        esSoloLectura ||
+        (data && data[0] && (data[0].firma == "1" || data[0].firma === 1 || data[0].firma === true))
+    );
+
     if (data[0].fecha_Inicio.toString().includes('/')) {
         var fecha = data[0].fecha_Inicio;
         var partesFecha = fecha.split(' ')[0].split('/'); // Dividir la fecha y tomar solo la parte de la fecha (sin la hora)
@@ -781,13 +787,11 @@ function formularioSelect(data, anio, idexp, expediente) {
         var fechaFin = data[0].fecha_Cierre;
         var partesFecha2 = fechaFin.split(' ')[0].split('/'); // Dividir la fecha y tomar solo la parte de la fecha (sin la hora)
         var fechaFormateada2 = "" + partesFecha2[2] + '-' + partesFecha2[1] + '-' + partesFecha2[0] + "";
-    } else
-    {
+    } else {
         var fechaFormateada = data[0].fecha_Inicio.toString().split(' ')[0];
-        var fechaFormateada2 = data[0].fecha_Cierre.toString().split(' ')[0];;
-    }// Formatear como "dd/mm/yyyy"
+        var fechaFormateada2 = data[0].fecha_Cierre.toString().split(' ')[0];
+    }
 
-    /** */
     var Inputs = [
         { divClass: "col-3", divClass2: "col-9", ClassLabel: "mt-2", classInput: "form-control", id: "serie_documental", labelText: "Serie documental", value: data[0].serieD, Bloqueo: true },
         { divClass: "col-3", divClass2: "col-9", ClassLabel: "mt-2", classInput: "form-control", id: "numexpediente", labelText: "Número expediente", value: expediente, Bloqueo: true },
@@ -797,13 +801,15 @@ function formularioSelect(data, anio, idexp, expediente) {
         { divClass: "col-3", divClass2: "col-9", ClassLabel: "mt-2", classInput: "form-control", id: "estatus_expedientes", labelText: "Estatus de expedientes", value: data[0].id_Estatus_Expediente, Bloqueo: true },
         { divClass: "col-3", divClass2: "col-9", ClassLabel: "mt-2", classInput: "form-control", id: "ubicacion_expediente", labelText: Requeridos() + "Ubicación del expediente", value: data[0].ubicacion, Bloqueo: false },
     ];
+
     var Status = [
         { id_Status: 1, idDesc: "En trámite" },
         { id_Status: 2, idDesc: "En concentración(Sin transferencia)" },
         { id_Status: 3, idDesc: "Histórico(Sin transferencia)" },
         { id_Status: 4, idDesc: "Baja(Sin transferencia)" },
         { id_Status: 5, idDesc: "Otro(Sin transferencia)" }
-    ]
+    ];
+
     const Contenedor = document.getElementById('AltaExpediente');
     const BodyContainer = document.getElementById('contenidoModal');
 
@@ -811,7 +817,7 @@ function formularioSelect(data, anio, idexp, expediente) {
     for (var i = 0; i < Inputs.length; i++) {
         if (Inputs[i].Bloqueo == true && Inputs[i].divClass == "col-3") {
             if (Inputs[i].labelText == "Estatus de expedientes") {
-                let estatusActual = parseInt(data[0].id_Estatus_Expediente) || 0; 
+                let estatusActual = parseInt(data[0].id_Estatus_Expediente) || 0;
                 contenidoNuevo += `
                     <div class="row mt-3">
                         <div class="${Inputs[i].divClass}"><p class="${Inputs[i].ClassLabel}">${Inputs[i].labelText}</p>
@@ -847,14 +853,13 @@ function formularioSelect(data, anio, idexp, expediente) {
         } else {
             if (Inputs[i].divClass == "col-6") {
 
-                // Validación para bloquear la fecha si ya fue editada
+                // Validación para bloquear la fecha si ya fue editada o si tiene firma DAR
                 let yaEditado = (data[0].revisado == 1 || data[0].revisado == "1" || data[0].revisado === true);
-                // AGREGA ESTA LÍNEA PARA HACER LA PRUEBA:
-                console.log("¿Está editado?", yaEditado, " | Valor de revisado:", data[0].revisado);
-                let estadoInput = yaEditado ? "disabled" : "";
-                // Se ajustó el estilo para que se muestre como bloque debajo del input sin romper el diseño
-                // Usamos position absolute para que flote debajo sin empujar los demás elementos
-                let mensajeEditado = yaEditado ? `<small class="text-danger fw-bold" style="font-size: 0.79em; color: red; position: absolute; margin-top: 73px; left: 20px;">La fecha de apertura solo puede modificarse una vez</small>` : "";
+                console.log("¿Está editado?", yaEditado, " | Valor de revisado:", data[0].revisado, " | firma:", data[0].firma);
+                let estadoInput = (yaEditado || firmadoDar) ? "disabled" : "";
+                let mensajeEditado = yaEditado
+                    ? `<small class="text-danger fw-bold" style="font-size: 0.79em; color: red; position: absolute; margin-top: 73px; left: 20px;">La fecha de apertura solo puede modificarse una vez</small>`
+                    : "";
 
                 if (fechaFormateada2 == "1999-01-01") {
                     contenidoNuevo += `
@@ -903,57 +908,95 @@ function formularioSelect(data, anio, idexp, expediente) {
     }
 
     var ElementosHtml = '';
-    ElementosHtml += ` 
+    ElementosHtml += `
         <h5 class="modal-title">Edición de expediente"${expediente}" del año ${anio}</h5>`;
+
     contenidoNuevo += `
     <div class="row">`;
+
     if (data[0].observaciones) {
         contenidoNuevo += `
-        <p>Observaciones del usuario</>
+        <p>Observaciones del usuario</p>
          <div class="form-group">
             <textarea class="form-control" id="observaciones" rows="3">${data[0].observaciones}</textarea>
         </div>
     </div>
     <div class="row">
          <div class="form-group mt-3">
-            <button class="form-control button_registrar" id="Editar" rows="3">Editar</button>
+            <button type="button" class="form-control button_registrar" id="Editar" rows="3">Editar</button>
         </div>
     </div>`;
-
-
     } else {
         contenidoNuevo += `
-        <p>Observaciones del usuario</>
+        <p>Observaciones del usuario</p>
          <div class="form-group">
             <textarea class="form-control" id="observaciones" rows="3"></textarea>
         </div>
     </div>
     <div class="row">
          <div class="form-group mt-3 col-12 mx-auto">
-            <button class="form-control button_registrar" id="Editar">Editar</button>
+            <button type="button" class="form-control button_registrar" id="Editar">Editar</button>
         </div>
     </div>`;
     }
 
-
     BodyContainer.innerHTML = contenidoNuevo;
     Contenedor.innerHTML = ElementosHtml;
 
-    // ---> alerta de cambio de fecha de apertura <---
-    $("#fecha_inicio").on("change", function () {
-        Swal.fire({
-            title: 'Aviso importante',
-            text: 'Recuerda que la Fecha de apertura solo se puede modificar una sola vez. Al guardar los cambios, este campo quedará bloqueado permanentemente.',
-            icon: 'warning',
-            confirmButtonText: 'Entendido'
-        });
-    });
-    // -----
+    // Guardar fecha inicial para saber si realmente cambió al guardar
+    const $fechaInicio = $("#fecha_inicio");
+    $fechaInicio.data("valor-inicial", $fechaInicio.val());
 
-    updateExpediente();
+    if (firmadoDar) {
+        // Campos de texto en solo lectura y fecha deshabilitada
+        $("#asunto, #ubicacion_expediente, #observaciones").prop("readonly", true);
+        $fechaInicio.prop("disabled", true).off("change");
+
+        // Bloquear botón Editar y mostrar aviso al intentar editar
+        $("#Editar")
+            .addClass("opacity-50")
+            .attr("title", "Expediente en concentración DAR: solo lectura")
+            .off("click")
+            .on("click", function (e) {
+                e.preventDefault();
+                e.stopImmediatePropagation();
+
+                Swal.fire({
+                    title: 'Solo lectura',
+                    text: 'No se puede editar este expediente porque está marcado como "En concentración DAR".',
+                    icon: 'warning',
+                    confirmButtonText: 'Entendido'
+                });
+            });
+    } else {
+        // ---> alerta de cambio de fecha de apertura <---
+        $fechaInicio.off("change").on("change", function () {
+            const valorActual = $(this).val();
+            const valorInicial = $(this).data("valor-inicial");
+
+            if (valorActual !== valorInicial) {
+                Swal.fire({
+                    title: 'Aviso importante',
+                    text: 'Recuerda que la Fecha de apertura solo se puede modificar una sola vez. Al guardar los cambios, este campo quedará bloqueado permanentemente.',
+                    icon: 'warning',
+                    confirmButtonText: 'Entendido'
+                });
+            }
+        });
+    }
+
+    updateExpediente(firmadoDar);
 }
-function formularioSelectDocs(data, UnidadAdmin, idDocumento, codigo_documento) {
+function formularioSelectDocs(data, UnidadAdmin, idDocumento, codigo_documento, esSoloLectura = false) {
     if (!data || !data[0]) return;
+
+    const soloLectura = Boolean(
+        esSoloLectura ||
+        window.expedienteActualSoloLectura === true ||
+        data[0].firma == "1" ||
+        data[0].firma === 1 ||
+        data[0].firma === true
+    );
 
     var fechaCompleta = data[0].fecha_Doc_Registrado || "";
     var fecha = fechaCompleta.split(" ")[0];
@@ -964,11 +1007,11 @@ function formularioSelectDocs(data, UnidadAdmin, idDocumento, codigo_documento) 
     var numexp = idExpedienteF[1] || "";
 
     // OBTENER CÓDIGO DEL DOCUMENTO CORRECTO (del objeto data o parámetro)
-    var codDoc = data[0].codigo_documento || data[0].cod_documento || documento || "";
+    var codDoc = data[0].codigo_documento || data[0].cod_documento || codigo_documento || "";
 
     var Inputs = [
         { divClass: "col-12 mb-2", ClassLabel: "form-label fw-bold", classInput: "form-control", id: "num_exp", labelText: "Número de expediente", value: numexp, Bloqueo: true },
-        { divClass: "col-12 mb-2", ClassLabel: "form-label fw-bold", classInput: "form-control", id: "codigo_documento", labelText: "Código del documento", value: codigo_documento, Bloqueo: true },
+        { divClass: "col-12 mb-2", ClassLabel: "form-label fw-bold", classInput: "form-control", id: "codigo_documento", labelText: "Código del documento", value: codDoc, Bloqueo: true },
         { divClass: "col-12 mb-2", ClassLabel: "form-label fw-bold", classInput: "form-control", id: "id_documento", labelText: "ID del documento", value: idDocumento, Bloqueo: true },
         { divClass: "col-12 mb-2", ClassLabel: "form-label fw-bold", classInput: "form-control", id: "referencia", labelText: "Referencia", value: data[0].referencias || "", Bloqueo: false },
         { divClass: "col-12 mb-2", ClassLabel: "form-label fw-bold", classInput: "form-control", id: "nombre_emisor", labelText: "Nombre del emisor", value: data[0].nombre_Cargo_Emisor || "", Bloqueo: false },
@@ -1054,7 +1097,7 @@ function formularioSelectDocs(data, UnidadAdmin, idDocumento, codigo_documento) 
     contenidoNuevo += `
     <div class="row">
         <div class="form-group mt-3 col-12 mx-auto">
-            <button class="form-control button_registrar" id="EditarD">Editar</button>
+            <button type="button" class="form-control button_registrar" id="EditarD">Editar</button>
         </div>
     </div>`;
 
@@ -1062,16 +1105,43 @@ function formularioSelectDocs(data, UnidadAdmin, idDocumento, codigo_documento) 
     $("#contenidoModal").html(contenidoNuevo);
     $("#AltaExpediente").html('<h5 class="modal-title">Edición de documentos</h5>');
 
-    // DELEGACIÓN DE EVENTO EN #contenidoModal
+    if (soloLectura) {
+        // Dejar campos de texto en solo lectura y controles/selects/checkboxes deshabilitados
+        $("#referencia, #nombre_emisor, #cargo_emisor, #desc_documento, #fojas, #observaciones").prop("readonly", true);
+        $("#institución_emisor, #fecha_emision, #soporte, .chk-externo").prop("disabled", true);
+        $("#contenidoModal").off("change", ".chk-externo");
+
+        // Bloquear botón Editar del documento y mostrar mensaje
+        $("#EditarD")
+            .addClass("opacity-50")
+            .attr("title", "Expediente en concentración: solo lectura")
+            .off("click")
+            .on("click", function (e) {
+                e.preventDefault();
+                e.stopImmediatePropagation();
+
+                Swal.fire({
+                    title: 'Solo lectura',
+                    text: 'Este expediente está en concentración y es de solo lectura; no se pueden modificar los documentos.',
+                    icon: 'warning',
+                    confirmButtonText: 'Entendido'
+                });
+            });
+
+        if (typeof UpdateDocumentos === 'function') {
+            UpdateDocumentos(true);
+        }
+        return;
+    }
+
+    // DELEGACIÓN DE EVENTO EN #contenidoModal (solo cuando no es solo lectura)
     $("#contenidoModal").off("change", ".chk-externo").on("change", ".chk-externo", function () {
         var $contenedor = $("#contenedor_institucion");
 
         if ($(this).is(":checked")) {
-            // Cambia a campo de texto
             $contenedor.html('<input type="text" id="institución_emisor" class="form-control" placeholder="Escribe la institución emisora..." />');
             $("#institución_emisor").focus();
         } else {
-            // Regresa a desplegable
             var selectHtml = '<select id="institución_emisor" class="form-select"><option value="">Selecciona</option>';
             if (UnidadAdmin && UnidadAdmin.length > 0) {
                 for (var e = 0; e < UnidadAdmin.length; e++) {
@@ -1084,162 +1154,168 @@ function formularioSelectDocs(data, UnidadAdmin, idDocumento, codigo_documento) 
     });
 
     if (typeof UpdateDocumentos === 'function') {
-        UpdateDocumentos();
+        UpdateDocumentos(false);
     }
 }
 
-function SelectExpediente(data,anio) {
+function SelectExpediente(data, anio) {
     var num_exp = data.idExp;
     var expediente = data.num_Exp;
     var rolu = $('#rolu').text();
     console.log(num_exp);
     console.log(data);
 
+    // En BD viene como '1' (texto) o 1 (número)
+    var firmaMarcada = (data.firma == "1" || data.firma === 1 || data.firma === true);
 
-    $(document).ready(function () {
+    $.ajax({
+        type: "POST",
+        url: "/Home/SelectExpediente",
+        data: {
+            serieDocumental: num_exp,
+        },
+        dataType: "JSON",
+        success: function (resp) {
+            if (resp) {
+                $('#ModalPrueba').modal('show');
+                formularioSelect(resp, anio, num_exp, expediente, firmaMarcada);
+
+                obtenerEstatusDesdeBD(num_exp, function (idStatusBD) {
+                    if (idStatusBD !== null) {
+                        $("#estatus_expedientes").val(idStatusBD);
+                    }
+                });
+            }
+        }
+    });
+}
+
+function updateExpediente(firmadoDar = false) {
+    if (firmadoDar) {
+        return;
+    }
+
+    $("#Editar").off("click").on("click", function () {
+        var serie_documental = $("#numexpediente").val(); // num_exp
+        var asunto = $("#asunto").val(); // asunto
+        var Estatus = $("#estatus_expedientes").val();
+        var ubicacion_expediente = $("#ubicacion_expediente").val(); // ubicacion
+        var idExp = $("#idExpediente").val();
+
+        var observaciones = $("#observaciones").val();
+
+        var $inputFechaInicio = $("#fecha_inicio");
+        var valorInicialFecha = $inputFechaInicio.data("valor-inicial");
+        var valorActualFecha = $inputFechaInicio.val();
+
+        // Solo es true si el campo no estaba deshabilitado y el valor realmente cambió
+        var fechaModificada = !$inputFechaInicio.prop("disabled") && (valorActualFecha !== valorInicialFecha);
+
+        var Horas1 = new Date();
+        var completo = Horas1.getHours() + ":" + Horas1.getMinutes() + ":" + Horas1.getSeconds();
+        console.log(completo);
+
+        var fecha_inicio = valorActualFecha + " " + completo;
+        var fecha_cierre = $("#fecha_cierre").val() + " " + completo;
 
         $.ajax({
             type: "POST",
-            url: "/Home/SelectExpediente",
+            url: "/Home/UpdateExpedientes",
             data: {
-                serieDocumental: num_exp,
+                num_exp: serie_documental,
+                asunto: asunto,
+                fechaInicio: fecha_inicio,
+                fechaCierre: fecha_cierre,
+                estatus: Estatus,
+                ubicacionExpediente: ubicacion_expediente,
+                Observaciones: observaciones,
+                idExpediente: idExp,
+                fechaModificada: fechaModificada
             },
             dataType: "JSON",
 
             success: function (resp) {
-                if (resp) {
-                    $('#ModalPrueba').modal('show');
-                    formularioSelect(resp, anio, num_exp, expediente);
+                if (resp.success == "OK") {
+                    Swal.fire({
+                        title: 'Correcto',
+                        text: 'Registro Actualizado',
+                        icon: 'success',
+                        confirmButtonText: 'cerrar'
+                    }).then(function () {
 
-                    obtenerEstatusDesdeBD(num_exp, function (idStatusBD) {
-                        if (idStatusBD !== null) {
-                            $("#estatus_expedientes").val(idStatusBD);
+                        var rolu = $('#rolu').text();
+                        if (rolu == "Administrador") {
+                            var siglasUA = $('#cmbArea option:selected').val();
+                        } else {
+                            var siglasUA = $('#SiglasUA').text();
                         }
-                    });
-                }
-                else {
 
+                        anio_busqueda = $('#cmbAnio').val();
+
+                        $("div[class^='div-tbl-']").each(function (index) {
+
+                            if ($(this).css("display") == 'block') {
+                                var id_elemento = $(this).attr('id');
+                                console.log("Este es el ID del elemento:" + id_elemento);
+                                console.log($(this).attr('id'));
+                                var dividir = $(this).attr('id').split('-');
+                                var idSerie = dividir[2].toString();
+                                console.log(idSerie);
+                                var HermanoDiv = $(this).siblings()[0];
+                                console.log(HermanoDiv.id);
+                                console.log($(HermanoDiv).children());
+                                console.log($(HermanoDiv).children()[0].innerHTML);
+                                console.log($(HermanoDiv).children()[1].innerHTML);
+                                var serie_v = $(HermanoDiv).children()[0].innerHTML;
+                                var contadroExpedientes = $(HermanoDiv).children()[1].innerHTML;
+                                var serie = idSerie + " " + serie_v;
+                                $("#" + id_elemento).empty();
+                                var complemento = `<table id="tbl-${idSerie}" class="display responsive" style="width:100%">
+                                                       <img class="button_alta" id="button_alta-${idSerie}" data-toggle="modal" data-target="ModalPrueba" src="img/NuevoArchivo.png"></button>
+                                                        <thead>
+                                                        </thead>
+                                                        <tbody>
+                                                        </tbody>
+                                                    </table>`;
+                                console.log(complemento);
+                                var addressContainer = document.getElementById(id_elemento);
+                                console.log(addressContainer);
+                                addressContainer.innerHTML = addressContainer.innerHTML + complemento;
+                                $("#" + id_elemento).load(AggTablaExpedientes(anio_busqueda, siglasUA, idSerie, 1, serie));
+                            }
+                        });
+
+                    });
+                    $("#ModalPrueba").modal('hide'); // ocultamos el modal
+                } else {
+                    Swal.fire({
+                        title: 'Advertencia',
+                        text: 'Error de Registro ',
+                        icon: 'error',
+                        confirmButtonText: 'cerrar'
+                    });
                 }
             }
         });
     });
 }
 
-function updateExpediente() {
-    $(document).ready(function () {
-        $("#Editar").on("click", function () {
-            var serie_documental = $("#numexpediente").val();//num_exp
-            var asunto = $("#asunto").val();//asunto
-            var Estatus = $("#estatus_expedientes").val();
-            var ubicacion_expediente = $("#ubicacion_expediente").val();//ubicacion
-            var idExp = $("#idExpediente").val(); 
+function UpdateDocumentos(soloLectura = false) {
+    if (soloLectura || window.expedienteActualSoloLectura === true) {
+        $("#EditarD").off("click").on("click", function (e) {
+            e.preventDefault();
+            e.stopImmediatePropagation();
 
-            var observaciones = $("#observaciones").val();
-
-            var Horas1 = new Date()
-            var completo = Horas1.getHours() + ":" + Horas1.getMinutes() + ":" + Horas1.getSeconds();
-            console.log(completo);
-
-            var fecha_inicio = $("#fecha_inicio").val() + " " + completo;
-            var fecha_cierre = $("#fecha_cierre").val() + " " + completo;
-
-            $.ajax({
-                type: "POST",
-                url: "/Home/UpdateExpedientes",
-                data: {
-                    num_exp: serie_documental,
-                    asunto: asunto,
-                    fechaInicio: fecha_inicio,
-                    fechaCierre: fecha_cierre,
-                    estatus: Estatus,
-                    ubicacionExpediente: ubicacion_expediente,
-                    Observaciones: observaciones,
-                    idExpediente: idExp
-
-                },
-                dataType: "JSON",
-
-                success: function (resp) {
-                    if (resp.success=="OK") {
-                        Swal.fire({
-                            title: 'Correcto',
-                            text: 'Registro Actualizado',
-                            icon: 'success',
-                            confirmButtonText: 'cerrar'
-                        }).then(function () {
-
-                            var rolu = $('#rolu').text();
-                            if (rolu == "Administrador") {
-                                var siglasUA = $('#cmbArea option:selected').val();
-                            }
-                            else
-                            {
-                                var siglasUA = $('#SiglasUA').text();
-                            }
-                            // siglasUA = $('#SiglasUA').text();
-                            anio_busqueda = $('#cmbAnio').val();
-
-
-                            $("div[class^='div-tbl-']").each(function (index) {
-
-                                if ($(this).css("display") == 'block') {
-                                    //console.log(index + ": " + $(this).text());
-                                    var id_elemento = $(this).attr('id');
-                                    console.log("Este es el ID del elemento:" + id_elemento);
-                                    console.log($(this).attr('id'));
-                                    var dividir = $(this).attr('id').split('-');
-                                    var idSerie = dividir[2].toString();
-                                    console.log(idSerie);
-                                    var HermanoDiv = $(this).siblings()[0];
-                                    console.log(HermanoDiv.id);
-                                    console.log($(HermanoDiv).children());
-                                    console.log($(HermanoDiv).children()[0].innerHTML);
-                                    console.log($(HermanoDiv).children()[1].innerHTML);
-                                    var serie_v = $(HermanoDiv).children()[0].innerHTML;
-                                    var contadroExpedientes = $(HermanoDiv).children()[1].innerHTML;
-                                    var serie = idSerie + " " + serie_v;
-                                    $("#" + id_elemento).empty();
-                                    var complemento = `<table id="tbl-${idSerie}" class="display responsive" style="width:100%">
-                                                           <img class="button_alta" id="button_alta-${idSerie}" data-toggle="modal" data-target="ModalPrueba" src="img/NuevoArchivo.png"></button>
-                                                            <thead>
-                                                            </thead>
-                                                            <tbody>
-                                                            </tbody>
-                                                        </table>`;
-                                    console.log(complemento);
-                                    var addressContainer = document.getElementById(id_elemento);
-                                    console.log(addressContainer);
-                                    addressContainer.innerHTML = addressContainer.innerHTML + complemento;
-                                    //$(HermanoDiv).children()[1].innerHTML = "";
-                                    //$(HermanoDiv).children()[1].innerHTML = parseInt(contadroExpedientes, 10) - 1;
-                                    //AggTablaExpedientes(anio_busqueda, siglasUA, idSerie, 1, serie);
-                                    $("#" + id_elemento).load(AggTablaExpedientes(anio_busqueda, siglasUA, idSerie, 1, serie));
-                                }
-                            });
-
-                        });
-                        $("#ModalPrueba").modal('hide'); //ocultamos el modal
-
-                    }
-                    else {
-                        Swal.fire({
-                            title: 'Advertencia',
-                            text: 'Error de Registro ',
-                            icon: 'error',
-                            confirmButtonText: 'cerrar'
-                        });
-                    }
-                }
-            })
-
-
+            Swal.fire({
+                title: 'Solo lectura',
+                text: 'Este expediente está en concentración; no se puede editar información de documentos.',
+                icon: 'warning',
+                confirmButtonText: 'Entendido'
+            });
         });
-    })
+        return;
+    }
 
-}
-
-
-function UpdateDocumentos() {
     var aniosDisponibles = arregloanios().map(obj => obj.idSelect);
 
     var anioMin = Math.min(...aniosDisponibles);
@@ -1252,21 +1328,16 @@ function UpdateDocumentos() {
     $("#fecha_emision").attr("min", `${fechaFormateada}`);
     $("#fecha_emision").attr("max", `${anioMax}-12-31`);
 
-    // Usamos .off('click') antes de .on('click') para evitar peticiones duplicadas
     $("#EditarD").off("click").on("click", function (e) {
         e.preventDefault();
 
-        // CAPTURA DIRECTA DE DATOS (Guarda al primer clic)
         var num_exp = $("#num_exp").val();
         var codigo_documento = $("#codigo_documento").val();
         var referencia = $("#referencia").val();
         var nombre_emisor = $("#nombre_emisor").val();
         var cargo_emisor = $("#cargo_emisor").val();
-
-        // Toma el valor de #institución_emisor dinámicamente (sea select o input)
         var institución_emisor = $("#institución_emisor").val() || "";
         var desc_documento = $("#desc_documento").val();
-
         var fojas = $("#fojas").val();
         var observaciones = $("#observaciones").val();
         var id_Documento = $("#id_documento").val();
@@ -1647,11 +1718,16 @@ function ejecutaBoton() {
     }
 }
 function VistaDocumentos() {
-      // Evento para abrir el modal de documentos ----------JM
+    // Evento para abrir el modal de documentos ----------JM
     $(document).on('click', '#button_documento', function () {
         console.log($(this));
+
+        // 1. Revisar si el check de Tipo de Archivo está marcado en esta fila
+        var esSoloLectura = $(this).closest('tr').find('input[type="checkbox"]').is(':checked');
+        window.expedienteActualSoloLectura = esSoloLectura;
+
         var exp = $(this).find("#linkExpediente").val();
-        fechaexpglobal = $(this).find("#fechaexpediente").val(); 
+        fechaexpglobal = $(this).find("#fechaexpediente").val();
         console.log("fecha del expediente:" + fechaexpglobal);
 
         var arreglo = exp.split('<br>');
@@ -1660,43 +1736,57 @@ function VistaDocumentos() {
 
         console.log(exp3);
 
-         // Mostrar modal primero
+        // Mostrar modal primero
         $('#ModalDocumento').modal('show');
 
         const Contenedor = document.getElementById('VistaDocumentos');
-        /**Correccón en el expediente para homologar ${exp}*/
+
         var BodyHtml1 = `
-                  
-                        <div class="C-Table">
-                        <h3 class="TitleListadoDocumentos">Documentos correspondientes al expediente: <label class="TitleExp" id= "Expediente">${exp}</label></h3> </br>
-                        <img class="button_alta" id="button_alta" data-toggle="modal" data-target="ModalPrueba" src="img/NuevoDoc.png"></button>
-                            <img class="buttonSelDoc" id="buttonSelDoc" onclick="ejecutaBoton()" src="img/EliminaDoc.png"></button>
-                     
-                            <table id="tbl-Doc" class="display" style="font-size: .85rem; width: 1100px;">
-                                <thead>
-                                </thead>
-                                <tbody>
-                                </tbody>
-                            </table >
-                        </div>
-                    `;
-        $('#tbl-Doc').css('width', '100%');
-        
+            <div class="C-Table">
+                <h3 class="TitleListadoDocumentos">Documentos correspondientes al expediente: <label class="TitleExp" id="Expediente">${exp}</label></h3> </br>
+                <img class="button_alta" id="button_alta" ${esSoloLectura ? '' : 'data-toggle="modal" data-target="ModalPrueba"'} src="img/NuevoDoc.png" />
+                <img class="buttonSelDoc" id="buttonSelDoc" src="img/EliminaDoc.png" />
+
+                <table id="tbl-Doc" class="display" style="font-size: .85rem; width: 1100px;">
+                    <thead>
+                    </thead>
+                    <tbody>
+                    </tbody>
+                </table>
+            </div>
+        `;
+
         // 1️ PRIMERO insertar el HTML
         Contenedor.innerHTML = BodyHtml1;
+        $('#tbl-Doc').css('width', '100%');
 
-        // 2️ DESPUÉS agregar los eventos (limpiando antes)
-        $('#buttonSelDoc').off('click').on('click', ejecutaBoton);
-
-        // 3️ Ahora sí cargar la tabla
+        // 2️ Cargar la tabla de documentos
         AggTablaDocumentos(exp3, 1, fechaexpglobal);
 
-        // 4️ Inicializar alta de documentos
-        AltaDocumento("nombreTabla");
+        // 3️ Configurar botones según si es solo lectura o no
+        if (esSoloLectura) {
+            $('#button_alta, #buttonSelDoc')
+                .css({ opacity: '0.35', cursor: 'not-allowed' })
+                .attr('title', 'Expediente en concentración: solo lectura')
+                .off('click')
+                .on('click', function (e) {
+                    e.preventDefault();
+                    e.stopImmediatePropagation();
+                    Swal.fire({
+                        title: 'Solo lectura',
+                        text: 'Este expediente está en concentración; no se pueden agregar ni eliminar documentos.',
+                        icon: 'warning',
+                        confirmButtonText: 'Entendido'
+                    });
+                });
+        } else {
+            $('#buttonSelDoc').off('click').on('click', ejecutaBoton);
+            AltaDocumento("nombreTabla");
+        }
 
-        console.log("Modal cargado para expediente:", exp);
-
+        console.log("Modal cargado para expediente:", exp, "| Solo lectura:", esSoloLectura);
     });
+}
 
     //$(document).on('click', '#tbl-Doc tbody tr', function (event) {                   jm comentado 15/12/2025
 
@@ -1717,7 +1807,7 @@ function VistaDocumentos() {
 
 
     //});
-}
+
 function SelectDocumentos(numdocs, documento, codigo_documento) {
 
     // Limpiar solo contenido interno
@@ -1774,7 +1864,10 @@ function SelectDocumentos(numdocs, documento, codigo_documento) {
 function AggTablaDocumentos(expedientet, tipobusqueda, fechaaltaexp) {
 
     tB = tipobusqueda;
-    var seleccionables = `<div>Seleccionar todo:<input type="checkbox" class="BtnSeleccionar" id="BtnSeleccionar" onclick="SeleccionaTodoCheck()" value=""></div>`;
+    var esSoloLectura = window.expedienteActualSoloLectura === true;
+    var disabledCheck = esSoloLectura ? 'disabled' : '';
+
+    var seleccionables = `<div>Seleccionar todo:<input type="checkbox" class="BtnSeleccionar" id="BtnSeleccionar" ${esSoloLectura ? 'disabled' : 'onclick="SeleccionaTodoCheck()"'} value=""></div>`;
 
     var titulos = [
         { "title": seleccionables, "targets": 0 },
@@ -1839,24 +1932,27 @@ function AggTablaDocumentos(expedientet, tipobusqueda, fechaaltaexp) {
                 columns: [
                     {
                         mRender: function (data, type, full) {
-                            return `<input type="checkbox" class="selected" value="${full.expediente}" />`;
+                            return `<input type="checkbox" class="selected" value="${full.expediente}" ${disabledCheck} />`;
                         },
                         className: 'dt-center',
                         orderable: false
                     },
                     {
-                        // ⚡ [CORREGIDO]: Atributos data-* y clases para evitar SyntaxError por saltos de línea/comillas
                         mRender: function (data, type, full) {
                             var descLimpia = full.desc_documento
                                 ? full.desc_documento.replace(/[\r\n]+/g, ' ').replace(/'/g, "\\'")
                                 : '';
+
+                            var estiloEliminar = esSoloLectura
+                                ? 'style="cursor:not-allowed; opacity:0.35;" title="Expediente en concentración: solo lectura"'
+                                : 'style="cursor:pointer;"';
 
                             return `
                                 <div class="action-buttons">
                                     <a class="edit btn-editar-doc" data-expediente="${full.expediente}" data-desc="${descLimpia}" style="cursor:pointer;">
                                         <i class="fa fa-pencil"></i>
                                     </a>
-                                    <a class="Eliminar_Doc btn-eliminar-doc" data-expediente="${full.expediente}" data-desc="${descLimpia}" style="cursor:pointer;">
+                                    <a class="Eliminar_Doc btn-eliminar-doc" data-expediente="${full.expediente}" data-desc="${descLimpia}" ${estiloEliminar}>
                                         <i class="fa fa-trash"></i>
                                     </a>
                                 </div>`;
@@ -1878,23 +1974,31 @@ function AggTablaDocumentos(expedientet, tipobusqueda, fechaaltaexp) {
 
                 initComplete: function () {
 
-                    // ⚡ [AGREGADO]: Asignación limpia de eventos a los botones sin onclick directo
                     $('#tbl-Doc tbody').off('click', '.btn-editar-doc').on('click', '.btn-editar-doc', function (e) {
                         e.preventDefault();
 
-                        // 1. Imprime en la consola de F12 TODO lo que trae esa fila
                         var tr = $(this).closest('tr');
                         var rowData = $('#tbl-Doc').DataTable().row(tr).data();
                         console.log("DATOS DE LA FILA:", rowData);
 
                         if (rowData) {
-                            // 1. Mandamos 'desc_documento' para que la consulta AJAX responda bien y no truene
                             SelectDocumentos(rowData.expediente, rowData.desc_documento, rowData.codigo_documento);
                         }
                     });
 
                     $('#tbl-Doc tbody').off('click', '.btn-eliminar-doc').on('click', '.btn-eliminar-doc', function (e) {
                         e.preventDefault();
+
+                        if (window.expedienteActualSoloLectura === true) {
+                            Swal.fire({
+                                title: 'Solo lectura',
+                                text: 'Este expediente está en concentración; no se pueden eliminar documentos.',
+                                icon: 'warning',
+                                confirmButtonText: 'Entendido'
+                            });
+                            return;
+                        }
+
                         var exp = $(this).data('expediente');
                         var desc = $(this).data('desc');
                         DocEliminar(exp, desc);
@@ -1929,7 +2033,6 @@ function AggTablaDocumentos(expedientet, tipobusqueda, fechaaltaexp) {
                                 }
                             });
 
-                        // evitar iconos de ordenamiento en filtros
                         $(this).removeClass('sorting sorting_desc sorting_asc').off('click');
                     });
                 }

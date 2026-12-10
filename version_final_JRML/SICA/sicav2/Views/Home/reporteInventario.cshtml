@@ -23,6 +23,10 @@
                 <option Value="General">General</option>
                 <option Value="Por_Area">Por Área</option>
                 <option Value="Por_Area_Serie_Documental">Por Área y Serie Documental</option>
+                @if (User.IsInRole("1") || User.IsInRole("Administrador") || User.FindFirst("id_usuario_rol")?.Value == "1")
+                {
+                    <option Value="En_Concentracion">En Concentración</option>
+                }
             </select>
             <br />
             <br />

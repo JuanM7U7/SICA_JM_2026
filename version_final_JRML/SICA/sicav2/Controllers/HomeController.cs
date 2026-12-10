@@ -630,9 +630,8 @@ namespace sicav2.Controllers
         }
 
         //funcion para actualizar Expediente, se debe buscar en base al campo id_exp de la tabla  expediente
-        public ActionResult UpdateExpedientes(string num_exp, string asunto, DateTime fechaInicio, DateTime fechaCierre, int estatus, string ubicacionExpediente, string Observaciones,string idExpediente)
+        public ActionResult UpdateExpedientes(string num_exp, string asunto, DateTime fechaInicio, DateTime fechaCierre, int estatus, string ubicacionExpediente, string Observaciones, string idExpediente, bool fechaModificada = false)
         {
-
             string obsrervacionesUusarioF = "";
 
             if (Observaciones is null) obsrervacionesUusarioF = ""; else obsrervacionesUusarioF = Observaciones;
@@ -653,6 +652,7 @@ namespace sicav2.Controllers
                     cmd.Parameters.AddWithValue("@ubicacion_expediente", ubicacionExpediente).SqlDbType = SqlDbType.VarChar;
                     cmd.Parameters.AddWithValue("@observaciones", obsrervacionesUusarioF).SqlDbType = SqlDbType.VarChar;
                     cmd.Parameters.AddWithValue("@idExp", idExpediente).SqlDbType = SqlDbType.Int;
+                    cmd.Parameters.AddWithValue("@fecha_modificada", fechaModificada).SqlDbType = SqlDbType.Bit;
                     //  connection.Open()ddd;
                     cmd.ExecuteNonQuery();
                 }
@@ -660,9 +660,7 @@ namespace sicav2.Controllers
                 {
                     Console.WriteLine("Error al conectar a la base de datos");
                 }
-                return Json(new { success ="OK" });
-
-
+                return Json(new { success = "OK" });
             }
             catch (Exception e)
             {
@@ -1276,12 +1274,24 @@ namespace sicav2.Controllers
         //}
 
         // SIN [HttpPost] para que acepte tanto las redirecciones GET de GeneraExcel como peticiones POST
-        public ActionResult DescargarExcel(string rutaArchivo, string ruta)
+        public ActionResult DescargarExcel(string rutaArchivo, string ruta, string tipoReporte = "General")
         {
             try
             {
+                bool esConcentracion = tipoReporte == "En_Concentracion";
+
+                // Validación de seguridad en el servidor
+                bool esAdmin = User.IsInRole("1") || User.IsInRole("Administrador") || User.FindFirst("id_usuario_rol")?.Value == "1";
+
+                if (esConcentracion && !esAdmin)
+                {
+                    return Forbid();
+                }
+
                 // Aceptamos el nombre de parámetro que venga ('rutaArchivo' o 'ruta')
-                string archivoFinal = !string.IsNullOrEmpty(rutaArchivo) ? rutaArchivo : ruta;
+                string archivoFinal = !string.IsNullOrEmpty(rutaArchivo)
+                      ? rutaArchivo
+                      : (!string.IsNullOrEmpty(ruta) ? ruta : @"C:\Formatos\Formato_inventario_documental_SICA.xlsm");
 
                 // Buscador inteligente de la plantilla en C:\Formatos\
                 if (!System.IO.File.Exists(archivoFinal))
@@ -1306,7 +1316,9 @@ namespace sicav2.Controllers
 
                     DateTime dtime = DateTime.Now;
                     worksheet.Range["L6"].Value = $"{dtime:dd/MM/yyyy}";
-                    worksheet.Range["C15"].Value = "INVENTARIO GENERAL (TODAS LAS ÁREAS)";
+                    worksheet.Range["C15"].Value = esConcentracion
+                        ? "INVENTARIO EN CONCENTRACIÓN (TODAS LAS ÁREAS)"
+                        : "INVENTARIO GENERAL (TODAS LAS ÁREAS)";
                     worksheet.Range["C16"].Value = "TODAS LAS ÁREAS";
 
                     System.Data.DataTable dtS = new System.Data.DataTable();
@@ -1314,7 +1326,9 @@ namespace sicav2.Controllers
                     {
                         SqlCommand cmd1 = new SqlCommand();
                         cmd1.CommandType = CommandType.StoredProcedure;
-                        cmd1.CommandText = "Sp_Turnos_PendientesGeneral";
+                        cmd1.CommandText = esConcentracion
+                            ? "Sp_Turnos_PendientesConcentracion"
+                            : "Sp_Turnos_PendientesGeneral";
                         cmd1.CommandTimeout = 0;
                         cmd1.Connection = connf;
                         connf.Open();
@@ -1340,13 +1354,10 @@ namespace sicav2.Controllers
                         // 1. Ajustamos dinámicamente las 53 filas base de la plantilla (de la 28 a la 80)
                         if (totalFilas > 53)
                         {
-                            // Si hay MÁS de 53 registros, agregamos las filas extra
                             worksheet.InsertRow(50, totalFilas - 53, InsertOptionsType.FormatAsBefore);
                         }
                         else if (totalFilas < 53)
                         {
-                            // Si hay MENOS de 53 registros, eliminamos las filas vacías sobrantes
-                            // Así desaparecen los recuadros vacíos y las firmas suben pegadas al final de la tabla
                             int filasSobrantes = 53 - totalFilas;
                             worksheet.DeleteRow(filaFin + 1, filasSobrantes);
                         }
@@ -1359,16 +1370,16 @@ namespace sicav2.Controllers
 
                         // Tipografía, tamaño y centrado uniforme
                         rangoCompleto.Style.Font.FontName = "Arial";
-                        rangoCompleto.Style.Font.Size = 22; // Cambia este número si la quieres más grande o chica
+                        rangoCompleto.Style.Font.Size = 22;
                         rangoCompleto.Style.WrapText = true;
                         rangoCompleto.Style.HorizontalAlignment = HorizontalAlignType.Center;
                         rangoCompleto.Style.VerticalAlignment = VerticalAlignType.Center;
 
-                        // 4. Bordes negros delgados en TODA la cuadrícula (interior y contorno completo, incluyendo la última fila)
+                        // 4. Bordes negros delgados en TODA la cuadrícula
                         rangoCompleto.BorderInside(LineStyleType.Thin, System.Drawing.Color.Black);
                         rangoCompleto.BorderAround(LineStyleType.Thin, System.Drawing.Color.Black);
 
-                        // 5. Ajustamos automáticamente la altura de todas las filas para que no se corte ningún texto
+                        // 5. Ajustamos automáticamente la altura de todas las filas
                         rangoCompleto.AutoFitRows();
                     }
                     else
@@ -1382,7 +1393,8 @@ namespace sicav2.Controllers
                         workbook.SaveToStream(ms, FileFormat.Version2016);
                         ms.Position = 0;
 
-                        string nombreArchivo = $"ReporteGeneral_{DateTime.Now:yyyy-MM-dd_HH-mm-ss}.xlsx";
+                        string prefijoArchivo = esConcentracion ? "ReporteEnConcentracion" : "ReporteGeneral";
+                        string nombreArchivo = $"{prefijoArchivo}_{DateTime.Now:yyyy-MM-dd_HH-mm-ss}.xlsx";
                         return File(ms.ToArray(), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", nombreArchivo);
                     }
                 }
@@ -1390,7 +1402,7 @@ namespace sicav2.Controllers
             catch (Exception ex)
             {
                 Response.StatusCode = 500;
-                return Content("Error en servidor (General): " + ex.Message);
+                return Content("Error en servidor: " + ex.Message);
             }
         }
 

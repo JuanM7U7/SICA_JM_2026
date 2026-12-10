@@ -23,8 +23,8 @@ $(document).ready(function () {
             $("#SD").prop('disabled', true).empty();
             $("#GeneraExcel").prop('disabled', true).css('background-color', 'lightgray');
         }
-        else if (tipoReporte === 'General') {
-            $("#AR").removeAttr("disabled").val("0"); // limpia ?rea tambi?n
+        else if (tipoReporte === 'General' || tipoReporte === 'En_Concentracion') {
+            $("#AR").removeAttr("disabled").val("0"); // limpia área también
             $("#SD").prop('disabled', true).empty();
             $("#AR").prop('disabled', 'disabled');
             $("#SD").prop('disabled', 'disabled');
@@ -149,9 +149,12 @@ $(document).ready(function () {
         let urlDestino = '/Home/GeneraExcelIndividual';
         let parametros = {};
 
-        if (tipoReporte == "General") {
+        if (tipoReporte == "General" || tipoReporte == "En_Concentracion") {
             urlDestino = '/Home/DescargarExcel';
-            parametros = { rutaArchivo: rutaFisicaGeneral };
+            parametros = {
+                rutaArchivo: rutaFisicaGeneral,
+                tipoReporte: tipoReporte
+            };
         } else if (tipoReporte == "Por_Area") {
             parametros = {
                 rutaFisicaDocumento: rutaFisicaPorArea,
