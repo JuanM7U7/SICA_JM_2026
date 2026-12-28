@@ -250,6 +250,7 @@ function CreaSelectLabelgenerico(id, arreglo) {
                 <option Value="DA">Dirección Administrativa</option>
                 <option Value="DQO">Dirección de Quejas y Orientación</option>
                 <option Value="DPIT">Dirección de Planeación e Innovación Tecnológica</option>
+                 <option Value="SCS">Subdirección de Comunicación Social</option>
         `;
     }
     htmld += "</select>";
